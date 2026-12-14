@@ -1,0 +1,189 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { ShieldCheck, UserPlus } from "lucide-react";
+import { registerSchema } from "@/lib/validations/schemas";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input, Label, Select } from "@/components/ui/input";
+import { Alert } from "@/components/ui/alert";
+import { DPDP_PRIVACY_SUMMARY } from "@/lib/security/safety";
+
+type RegisterFormValues = z.input<typeof registerSchema>;
+
+export default function RegisterPage() {
+  const router = useRouter();
+  const [serverError, setServerError] = useState<string | null>(null);
+
+  const {
+    register,
+    handleSubmit,
+    setValue,
+    formState: { errors, isSubmitting },
+  } = useForm<RegisterFormValues>({
+    resolver: zodResolver(registerSchema),
+    defaultValues: {
+      role: "individual",
+      timezone: "Asia/Kolkata",
+      dpdpConsent: false,
+    },
+  });
+
+  useEffect(() => {
+    try {
+      const detected = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (detected) setValue("timezone", detected);
+    } catch {
+      // keep default
+    }
+  }, [setValue]);
+
+  const onSubmit = async (values: RegisterFormValues) => {
+    setServerError(null);
+
+    try {
+      const res = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(values),
+      });
+
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setServerError(data?.error || "Registration failed");
+        return;
+      }
+
+      router.push("/dashboard");
+      router.refresh();
+    } catch (err) {
+      setServerError(err instanceof Error ? err.message : "Registration failed");
+    }
+  };
+
+  return (
+    <Card className="shadow-lg">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-xl">
+          <UserPlus className="h-5 w-5 text-blue-600" />
+          Create your MediCare account
+        </CardTitle>
+        <CardDescription>
+          Register as an individual, trusted family member, or caregiver.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {serverError && <Alert variant="error">{serverError}</Alert>}
+
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+          <div>
+            <Label htmlFor="fullName">Full Name</Label>
+            <Input
+              id="fullName"
+              placeholder="Aarav Sharma"
+              {...register("fullName")}
+              aria-invalid={Boolean(errors.fullName)}
+            />
+            {errors.fullName && (
+              <p className="mt-1 text-xs text-rose-600">{errors.fullName.message}</p>
+            )}
+          </div>
+
+          <div>
+            <Label htmlFor="email">Email Address</Label>
+            <Input
+              id="email"
+              type="email"
+              placeholder="you@example.com"
+              {...register("email")}
+              aria-invalid={Boolean(errors.email)}
+            />
+            {errors.email && (
+              <p className="mt-1 text-xs text-rose-600">{errors.email.message}</p>
+            )}
+          </div>
+
+          <div>
+            <Label htmlFor="role">Account Role</Label>
+            <Select id="role" {...register("role")}>
+              <option value="individual">Individual User (Managing my medicines)</option>
+              <option value="family_member">Family Member (Supporting a loved one)</option>
+              <option value="caregiver">Caregiver (Supporting patients/dependents)</option>
+            </Select>
+            {errors.role && (
+              <p className="mt-1 text-xs text-rose-600">{errors.role.message}</p>
+            )}
+          </div>
+
+          <input type="hidden" {...register("timezone")} />
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <Label htmlFor="password">Password</Label>
+              <Input
+                id="password"
+                type="password"
+                placeholder="Min 8 chars, A-Z & 0-9"
+                {...register("password")}
+              />
+              {errors.password && (
+                <p className="mt-1 text-xs text-rose-600">{errors.password.message}</p>
+              )}
+            </div>
+            <div>
+              <Label htmlFor="confirmPassword">Confirm Password</Label>
+              <Input
+                id="confirmPassword"
+                type="password"
+                placeholder="Re-enter password"
+                {...register("confirmPassword")}
+              />
+              {errors.confirmPassword && (
+                <p className="mt-1 text-xs text-rose-600">{errors.confirmPassword.message}</p>
+              )}
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-blue-100 bg-blue-50/70 p-3 text-xs text-slate-700 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-300">
+            <label className="flex items-start gap-2.5 cursor-pointer">
+              <input
+                type="checkbox"
+                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600"
+                {...register("dpdpConsent")}
+              />
+              <span>
+                <span className="font-semibold inline-flex items-center gap-1">
+                  <ShieldCheck className="h-3.5 w-3.5 text-blue-600" />
+                  Consent & DPDP Privacy Notice:
+                </span>{" "}
+                I consent to MediCare processing my medication schedules and reminder logs.{" "}
+                {DPDP_PRIVACY_SUMMARY}
+              </span>
+            </label>
+            {errors.dpdpConsent && (
+              <p className="mt-1.5 text-xs font-medium text-rose-600">
+                {errors.dpdpConsent.message}
+              </p>
+            )}
+          </div>
+
+          <Button type="submit" className="w-full" loading={isSubmitting}>
+            Create Account
+          </Button>
+        </form>
+
+        <p className="text-center text-sm text-slate-600 dark:text-slate-400">
+          Already have an account?{" "}
+          <Link href="/login" className="font-semibold text-blue-600 hover:underline">
+            Sign In
+          </Link>
+        </p>
+      </CardContent>
+    </Card>
+  );
+}

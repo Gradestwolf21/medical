@@ -1,0 +1,123 @@
+"use client";
+
+import { Suspense, useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { LogIn } from "lucide-react";
+import { loginSchema } from "@/lib/validations/schemas";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input, Label } from "@/components/ui/input";
+import { Alert } from "@/components/ui/alert";
+
+type LoginValues = z.infer<typeof loginSchema>;
+
+function getSafeRedirect(target: string | null): string {
+  if (!target || !target.startsWith("/") || target.startsWith("//")) {
+    return "/dashboard";
+  }
+  return target;
+}
+
+function LoginForm() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const [serverError, setServerError] = useState<string | null>(null);
+
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm<LoginValues>({
+    resolver: zodResolver(loginSchema),
+  });
+
+  const onSubmit = async (values: LoginValues) => {
+    setServerError(null);
+
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(values),
+      });
+
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setServerError(data?.error || "Sign in failed");
+        return;
+      }
+
+      const nextPath = getSafeRedirect(searchParams.get("redirect"));
+      router.push(nextPath);
+      router.refresh();
+    } catch (err) {
+      setServerError(err instanceof Error ? err.message : "Sign in failed");
+    }
+  };
+
+  return (
+    <Card className="shadow-lg">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-xl">
+          <LogIn className="h-5 w-5 text-blue-600" />
+          Sign in to MediCare
+        </CardTitle>
+        <CardDescription>
+          Access your medication schedule, stock alerts, and family connections.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {serverError && <Alert variant="error">{serverError}</Alert>}
+
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+          <div>
+            <Label htmlFor="email">Email Address</Label>
+            <Input id="email" type="email" placeholder="you@example.com" {...register("email")} />
+            {errors.email && (
+              <p className="mt-1 text-xs text-rose-600">{errors.email.message}</p>
+            )}
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between">
+              <Label htmlFor="password">Password</Label>
+              <Link
+                href="/forgot-password"
+                className="text-xs font-medium text-blue-600 hover:underline"
+              >
+                Forgot password?
+              </Link>
+            </div>
+            <Input id="password" type="password" placeholder="••••••••" {...register("password")} />
+            {errors.password && (
+              <p className="mt-1 text-xs text-rose-600">{errors.password.message}</p>
+            )}
+          </div>
+
+          <Button type="submit" className="w-full" loading={isSubmitting}>
+            Sign In
+          </Button>
+        </form>
+
+        <p className="text-center text-sm text-slate-600 dark:text-slate-400">
+          New to MediCare?{" "}
+          <Link href="/register" className="font-semibold text-blue-600 hover:underline">
+            Create an account
+          </Link>
+        </p>
+      </CardContent>
+    </Card>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<div className="h-64 rounded-2xl bg-white/60 dark:bg-slate-900/60" />}>
+      <LoginForm />
+    </Suspense>
+  );
+}
