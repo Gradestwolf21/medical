@@ -50,6 +50,27 @@ describe("Validation Schemas & Consent Guards", () => {
     expect(res.success).toBe(false);
   });
 
+  it("accepts empty string dependent_id and normalizes to null", () => {
+    const res = medicineSchema.safeParse({
+      name: "Vitamin D3",
+      prescribed_dosage: "1 tablet daily",
+      medicine_type: "tablet",
+      start_date: "2026-12-10",
+      end_date: "",
+      dependent_id: "",
+      stock_quantity: 30,
+      low_stock_threshold: 5,
+      stock_unit: "tablets",
+      ocr_verified: false,
+      status: "active",
+    });
+    expect(res.success).toBe(true);
+    if (res.success) {
+      expect(res.data.dependent_id).toBeNull();
+      expect(res.data.end_date).toBeNull();
+    }
+  });
+
   it("requires explicit consent for family sharing invitations", () => {
     const res = familyInviteSchema.safeParse({
       invited_email: "family@example.com",

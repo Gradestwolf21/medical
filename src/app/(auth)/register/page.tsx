@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { ShieldCheck, UserPlus } from "lucide-react";
+import { Eye, EyeOff, ShieldCheck, UserPlus } from "lucide-react";
 import { registerSchema } from "@/lib/validations/schemas";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,7 @@ type RegisterFormValues = z.input<typeof registerSchema>;
 export default function RegisterPage() {
   const router = useRouter();
   const [serverError, setServerError] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
 
   const {
     register,
@@ -28,6 +29,10 @@ export default function RegisterPage() {
   } = useForm<RegisterFormValues>({
     resolver: zodResolver(registerSchema),
     defaultValues: {
+      fullName: "",
+      email: "",
+      password: "",
+      confirmPassword: "",
       role: "individual",
       timezone: "Asia/Kolkata",
       dpdpConsent: false,
@@ -85,6 +90,7 @@ export default function RegisterPage() {
             <Label htmlFor="fullName">Full Name</Label>
             <Input
               id="fullName"
+              autoComplete="name"
               placeholder="Aarav Sharma"
               {...register("fullName")}
               aria-invalid={Boolean(errors.fullName)}
@@ -99,6 +105,7 @@ export default function RegisterPage() {
             <Input
               id="email"
               type="email"
+              autoComplete="email"
               placeholder="you@example.com"
               {...register("email")}
               aria-invalid={Boolean(errors.email)}
@@ -122,31 +129,51 @@ export default function RegisterPage() {
 
           <input type="hidden" {...register("timezone")} />
 
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                type="password"
-                placeholder="Min 8 chars, A-Z & 0-9"
-                {...register("password")}
-              />
-              {errors.password && (
-                <p className="mt-1 text-xs text-rose-600">{errors.password.message}</p>
-              )}
+          <div className="space-y-2">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <Label htmlFor="password">Password</Label>
+                <div className="relative">
+                  <Input
+                    id="password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="new-password"
+                    placeholder="Min 8 chars, A-Z & 0-9"
+                    className="pr-10"
+                    aria-invalid={Boolean(errors.password)}
+                    {...register("password")}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    className="absolute right-2.5 top-2.5 rounded p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+                {errors.password && (
+                  <p className="mt-1 text-xs text-rose-600">{errors.password.message}</p>
+                )}
+              </div>
+              <div>
+                <Label htmlFor="confirmPassword">Confirm Password</Label>
+                <Input
+                  id="confirmPassword"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="new-password"
+                  placeholder="Re-enter password"
+                  aria-invalid={Boolean(errors.confirmPassword)}
+                  {...register("confirmPassword")}
+                />
+                {errors.confirmPassword && (
+                  <p className="mt-1 text-xs text-rose-600">{errors.confirmPassword.message}</p>
+                )}
+              </div>
             </div>
-            <div>
-              <Label htmlFor="confirmPassword">Confirm Password</Label>
-              <Input
-                id="confirmPassword"
-                type="password"
-                placeholder="Re-enter password"
-                {...register("confirmPassword")}
-              />
-              {errors.confirmPassword && (
-                <p className="mt-1 text-xs text-rose-600">{errors.confirmPassword.message}</p>
-              )}
-            </div>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              Password must be at least 8 characters and include an uppercase letter (A-Z) and a number (0-9).
+            </p>
           </div>
 
           <div className="rounded-xl border border-blue-100 bg-blue-50/70 p-3 text-xs text-slate-700 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-300">

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Mail } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 export default function VerifyEmailPage() {
@@ -7,11 +7,11 @@ export default function VerifyEmailPage() {
     <Card className="shadow-lg">
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-xl">
-          <Mail className="h-5 w-5 text-blue-600" />
-          Check your email
+          <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+          Account ready
         </CardTitle>
         <CardDescription>
-          We sent a verification link to your inbox. Please verify your email before signing in.
+          Accounts created on MediCare are activated immediately—no separate email confirmation step is required before signing in.
         </CardDescription>
       </CardHeader>
       <CardContent>

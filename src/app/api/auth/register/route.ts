@@ -116,11 +116,11 @@ export async function POST(request: Request) {
     });
 
     await Promise.all([
-      db.collection<ProfileRow>(MONGO_COLLECTIONS.PROFILES).insertOne(profile),
+      db.collection<ProfileRow>(MONGO_COLLECTIONS.PROFILES).insertOne({ ...profile }),
       db
         .collection<NotificationPreferencesRow>(MONGO_COLLECTIONS.NOTIFICATION_PREFERENCES)
-        .insertOne(defaultPrefs),
-      db.collection<ConsentRecordRow>(MONGO_COLLECTIONS.CONSENT_RECORDS).insertOne(consent),
+        .insertOne({ ...defaultPrefs }),
+      db.collection<ConsentRecordRow>(MONGO_COLLECTIONS.CONSENT_RECORDS).insertOne({ ...consent }),
     ]);
 
     await setSessionCookie({
@@ -136,7 +136,14 @@ export async function POST(request: Request) {
       },
       { status: 201 }
     );
-  } catch (err) {
+  } catch (err: unknown) {
+    const code = (err as { code?: number } | null)?.code;
+    if (code === 11000) {
+      return NextResponse.json(
+        { error: "An account with this email already exists." },
+        { status: 409 }
+      );
+    }
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Registration failed" },
       { status: 500 }

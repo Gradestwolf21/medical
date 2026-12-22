@@ -87,7 +87,10 @@ export const medicineSchema = z
     stock_quantity: z.coerce.number().min(0, "Stock cannot be negative").max(100000),
     low_stock_threshold: z.coerce.number().min(0).max(10000).default(5),
     stock_unit: z.string().trim().min(1).max(30).default("units"),
-    dependent_id: z.string().uuid().nullable().optional(),
+    dependent_id: z
+      .union([z.string().uuid(), z.literal(""), z.null()])
+      .optional()
+      .transform((val) => (val === "" ? null : val ?? null)),
     image_url: z.string().max(500).nullable().optional(),
     ocr_extracted_text: z.string().max(4000).nullable().optional(),
     ocr_verified: z.boolean().default(false),
