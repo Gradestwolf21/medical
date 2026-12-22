@@ -35,9 +35,11 @@ export async function POST(request: Request) {
       .collection<{ id: string; email: string }>(MONGO_COLLECTIONS.USERS)
       .findOne({ email }, { projection: { _id: 0, id: 1, email: 1 } });
 
+    const emailConfigured = isEmailConfigured();
     let emailSent = false;
+    let devResetPath: string | null = null;
 
-    if (userDoc && isEmailConfigured()) {
+    if (userDoc) {
       const rawToken = generateOpaqueToken(32);
       const tokenHash = hashOpaqueToken(rawToken);
       const now = new Date();
@@ -52,21 +54,27 @@ export async function POST(request: Request) {
         created_at: now.toISOString(),
       });
 
-      const appUrl = process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin;
-      const resetLink = `${appUrl}/reset-password?token=${encodeURIComponent(rawToken)}`;
+      const resetPath = `/reset-password?token=${encodeURIComponent(rawToken)}`;
 
-      const emailRes = await sendEmailNotification({
-        to: userDoc.email,
-        subject: "Reset your MediCare password",
-        text: `You requested a password reset for your MediCare account.\n\nOpen this link within 1 hour to set a new password:\n${resetLink}\n\nIf you did not request this, you can safely ignore this email.`,
-      });
-      emailSent = emailRes.ok;
+      if (emailConfigured) {
+        const appUrl = process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin;
+        const resetLink = `${appUrl}${resetPath}`;
+        const emailRes = await sendEmailNotification({
+          to: userDoc.email,
+          subject: "Reset your MediCare password",
+          text: `You requested a password reset for your MediCare account.\n\nOpen this link within 1 hour to set a new password:\n${resetLink}\n\nIf you did not request this, you can safely ignore this email.`,
+        });
+        emailSent = emailRes.ok;
+      } else if (process.env.NODE_ENV !== "production") {
+        devResetPath = resetPath;
+      }
     }
 
     return NextResponse.json({
       ok: true,
-      emailConfigured: isEmailConfigured(),
+      emailConfigured,
       emailSent,
+      ...(devResetPath ? { devResetPath } : {}),
     });
   } catch (err) {
     return NextResponse.json(

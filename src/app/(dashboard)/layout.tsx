@@ -15,7 +15,7 @@ export default async function DashboardLayout({
 }) {
   const user = await getSessionUser();
   if (!user) {
-    redirect("/login");
+    redirect("/api/auth/logout?redirect=/login");
   }
 
   const db = await getDbReady();

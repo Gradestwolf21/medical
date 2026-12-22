@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { MailCheck } from "lucide-react";
+import { ArrowRight, MailCheck } from "lucide-react";
 import { forgotPasswordSchema } from "@/lib/validations/schemas";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,7 @@ export default function ForgotPasswordPage() {
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
   const [emailConfigured, setEmailConfigured] = useState(true);
+  const [devResetPath, setDevResetPath] = useState<string | null>(null);
 
   const {
     register,
@@ -25,11 +26,15 @@ export default function ForgotPasswordPage() {
     formState: { errors, isSubmitting },
   } = useForm<ForgotValues>({
     resolver: zodResolver(forgotPasswordSchema),
+    defaultValues: {
+      email: "",
+    },
   });
 
   const onSubmit = async (values: ForgotValues) => {
     setError(null);
     setSent(false);
+    setDevResetPath(null);
 
     try {
       const res = await fetch("/api/auth/forgot-password", {
@@ -43,6 +48,7 @@ export default function ForgotPasswordPage() {
         return;
       }
       setEmailConfigured(Boolean(data?.emailConfigured));
+      setDevResetPath(typeof data?.devResetPath === "string" ? data.devResetPath : null);
       setSent(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to send reset link");
@@ -63,17 +69,39 @@ export default function ForgotPasswordPage() {
       <CardContent className="space-y-4">
         {error && <Alert variant="error">{error}</Alert>}
         {sent && (
-          <Alert variant={emailConfigured ? "success" : "info"}>
-            {emailConfigured
-              ? "If an account exists for that email, a password reset link has been sent."
-              : "SMTP email is not configured in .env.local yet. Configure SMTP_HOST, SMTP_USER, and SMTP_PASS to enable password reset emails."}
+          <Alert variant={emailConfigured || devResetPath ? "success" : "info"}>
+            {emailConfigured ? (
+              "If an account exists for that email, a password reset link has been sent."
+            ) : devResetPath ? (
+              <div className="space-y-2">
+                <p>
+                  Reset token generated (local dev mode — SMTP is not configured in{" "}
+                  <code className="font-mono">.env.local</code>).
+                </p>
+                <Link
+                  href={devResetPath}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                >
+                  Continue to Reset Password <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+            ) : (
+              "If an account exists for that email and SMTP is configured, a password reset link has been sent."
+            )}
           </Alert>
         )}
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
           <div>
             <Label htmlFor="email">Email Address</Label>
-            <Input id="email" type="email" placeholder="you@example.com" {...register("email")} />
+            <Input
+              id="email"
+              type="email"
+              autoComplete="email"
+              placeholder="you@example.com"
+              aria-invalid={Boolean(errors.email)}
+              {...register("email")}
+            />
             {errors.email && (
               <p className="mt-1 text-xs text-rose-600">{errors.email.message}</p>
             )}

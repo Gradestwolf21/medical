@@ -2,7 +2,7 @@
 
 import { Suspense, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -16,7 +16,6 @@ import { Alert } from "@/components/ui/alert";
 type ResetValues = z.infer<typeof resetPasswordSchema>;
 
 function ResetPasswordForm() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const token = searchParams.get("token");
   const [error, setError] = useState<string | null>(null);
@@ -42,7 +41,7 @@ function ResetPasswordForm() {
       const res = await fetch("/api/auth/reset-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...values, token: token ?? undefined }),
+        body: JSON.stringify({ ...values, token: token || undefined }),
       });
 
       const data = await res.json().catch(() => null);
@@ -53,9 +52,8 @@ function ResetPasswordForm() {
 
       setDone(true);
       setTimeout(() => {
-        router.push("/dashboard");
-        router.refresh();
-      }, 1200);
+        window.location.assign("/dashboard");
+      }, 900);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to update password");
     }
@@ -125,7 +123,7 @@ function ResetPasswordForm() {
               <p className="mt-1 text-xs text-rose-600">{errors.confirmPassword.message}</p>
             )}
           </div>
-          <Button type="submit" className="w-full" loading={isSubmitting}>
+          <Button type="submit" className="w-full" loading={isSubmitting || done}>
             Update Password
           </Button>
         </form>

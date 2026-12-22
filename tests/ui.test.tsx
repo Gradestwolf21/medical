@@ -1,17 +1,18 @@
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import LandingPage from "@/app/page";
 import RegisterPage from "@/app/(auth)/register/page";
 import LoginPage from "@/app/(auth)/login/page";
+import ForgotPasswordPage from "@/app/(auth)/forgot-password/page";
+import ResetPasswordPage from "@/app/(auth)/reset-password/page";
 import { AppProvider } from "@/components/providers/app-provider";
 import { SafetyBanner } from "@/components/layout/safety-banner";
 
-const pushMock = vi.fn();
-const refreshMock = vi.fn();
+let searchParamsMock = new URLSearchParams();
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: pushMock, refresh: refreshMock }),
-  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => searchParamsMock,
 }));
 
 // Stub matchMedia for jsdom
@@ -30,9 +31,24 @@ Object.defineProperty(window, "matchMedia", {
 });
 
 describe("UI Components Smoke & Auth Form Tests", () => {
+  const assignMock = vi.fn();
+  const originalLocation = window.location;
+
   beforeEach(() => {
-    pushMock.mockReset();
-    refreshMock.mockReset();
+    searchParamsMock = new URLSearchParams();
+    assignMock.mockReset();
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { ...originalLocation, assign: assignMock },
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: originalLocation,
+    });
   });
 
   it("renders LandingPage with primary CTAs and safety notice", () => {
@@ -90,17 +106,21 @@ describe("UI Components Smoke & Auth Form Tests", () => {
         "/api/auth/register",
         expect.objectContaining({ method: "POST" })
       );
-      expect(pushMock).toHaveBeenCalledWith("/dashboard");
+      expect(assignMock).toHaveBeenCalledWith("/dashboard");
     });
-
-    vi.unstubAllGlobals();
   });
 
-  it("displays server errors cleanly on LoginPage", async () => {
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: false,
-      json: async () => ({ error: "Invalid email or password" }),
-    });
+  it("displays server errors and redirects cleanly on LoginPage", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        json: async () => ({ error: "Invalid email or password" }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ user: { id: "u1" } }),
+      });
     vi.stubGlobal("fetch", fetchMock);
 
     render(<LoginPage />);
@@ -114,6 +134,59 @@ describe("UI Components Smoke & Auth Form Tests", () => {
     fireEvent.click(screen.getByRole("button", { name: /Sign In/i }));
 
     expect(await screen.findByText(/Invalid email or password/i)).toBeInTheDocument();
-    vi.unstubAllGlobals();
+
+    fireEvent.click(screen.getByRole("button", { name: /Sign In/i }));
+    await waitFor(() => {
+      expect(assignMock).toHaveBeenCalledWith("/dashboard");
+    });
+  });
+
+  it("renders dev reset link on ForgotPasswordPage when SMTP is unconfigured", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        ok: true,
+        emailConfigured: false,
+        emailSent: false,
+        devResetPath: "/reset-password?token=abc1234567890",
+      }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<ForgotPasswordPage />);
+    fireEvent.change(screen.getByLabelText(/Email Address/i), {
+      target: { value: "aarav@example.com" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Send Reset Link/i }));
+
+    const link = await screen.findByRole("link", { name: /Continue to Reset Password/i });
+    expect(link).toHaveAttribute("href", "/reset-password?token=abc1234567890");
+  });
+
+  it("submits token from URL on ResetPasswordPage", async () => {
+    searchParamsMock = new URLSearchParams("token=validtoken123456");
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ ok: true }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<ResetPasswordPage />);
+    fireEvent.change(screen.getByLabelText(/^New Password$/i), {
+      target: { value: "NewPass123" },
+    });
+    fireEvent.change(screen.getByLabelText(/Confirm New Password/i), {
+      target: { value: "NewPass123" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Update Password/i }));
+
+    expect(await screen.findByText(/Password updated/i)).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/auth/reset-password",
+      expect.objectContaining({
+        method: "POST",
+        body: expect.stringContaining("validtoken123456"),
+      })
+    );
   });
 });

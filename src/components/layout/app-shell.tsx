@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   Activity,
   BarChart3,
@@ -35,7 +35,6 @@ interface AppShellProps {
 
 export function AppShell({ profile, unreadCount = 0, children }: AppShellProps) {
   const pathname = usePathname();
-  const router = useRouter();
   const { resolvedTheme, setTheme, language, setLanguage, t, toast } = useApp();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -56,10 +55,8 @@ export function AppShell({ profile, unreadCount = 0, children }: AppShellProps) 
     try {
       await fetch("/api/auth/logout", { method: "POST" });
       toast("Signed out safely", "success");
-      router.push("/login");
-      router.refresh();
-    } catch {
-      router.push("/login");
+    } finally {
+      window.location.assign("/login");
     }
   };
 
